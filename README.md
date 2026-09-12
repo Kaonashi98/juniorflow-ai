@@ -135,10 +135,10 @@ Requirements:
 - npm
 - an OpenAI API key with access to GPT-5.6
 
-Install dependencies:
+Install the locked dependency tree:
 
 ```bash
-npm install
+npm ci
 ```
 
 Create the local environment file:
@@ -175,16 +175,18 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ```bash
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 npm test
 npm run build
 npm run test:e2e
-npm audit --omit=dev
+npm audit
 ```
 
 Vitest covers schemas, API routes, access sessions, rate limiting, duplicate prevention, bilingual fixtures, locale detection, storage migration, localized presentation, visible-copy guarding, metadata assets, and component behavior.
 
 Playwright exercises the judge journey in a real Chromium browser: runtime locale switching and persistence, all public routes, static demo, protected unlock, controlled ticket and review responses, History, reopening, edit dialog, deletion, 404, favicon presence, and viewport widths of 1440, 1024, 768, 390, and 320 pixels.
+
+GitHub Actions runs lint, type checking, Vitest, a production build, and the deterministic Playwright suite for pull requests and pushes to `main`. The workflow does not require an OpenAI key or private access code.
 
 Automated tests mock only the external AI boundary. They do not call OpenAI. A real GPT-5.6 smoke test is intentionally manual and should be run once with authorized local credentials after the deterministic suite passes; record only duration, validation status, and sanitized error codes, never prompts, outputs, or secrets.
 
@@ -206,13 +208,13 @@ For one authorized manual smoke test:
 
 ### `POST /api/tickets`
 
-Accepts a strict bounded profile. No technology is selected by default. Predefined chips and normalized custom entries share one maximum of five technologies; empty values are ignored and case-insensitive duplicates are rejected. The client sends a UUID idempotency key, reuses it for a controlled retry, and the server briefly caches a completed result so a lost response does not trigger a second model call. The endpoint returns one validated bilingual ticket. There is no ticket-language field and no silent demo fallback.
+Accepts a strict bounded profile. No technology is selected by default. Predefined chips and normalized custom entries share one maximum of five technologies; empty values are ignored and case-insensitive duplicates are rejected. The client sends a UUID idempotency key, reuses it for a controlled retry, and the server briefly caches a completed result so a lost response does not trigger a second model call. The key is bound to a request fingerprint, so reusing it for a different profile is rejected. The endpoint returns one validated bilingual ticket. There is no ticket-language field and no silent demo fallback.
 
 ### `POST /api/reviews`
 
-Accepts a session ID, submission revision, bilingual ticket, delivery type, approach, code or pseudocode, difficulties, and senior question. It returns one validated bilingual review. Client state plus a server-side revision reservation and short-lived result cache prevent accidental duplicate model calls and make a controlled retry idempotent.
+Accepts a session ID, submission revision, bilingual ticket, delivery type, approach, code or pseudocode, difficulties, and senior question. It returns one validated bilingual review. Client state plus a server-side revision-and-content reservation and short-lived result cache prevent accidental duplicate model calls, make a controlled retry idempotent, and avoid returning a stale cached review after submission content changes.
 
-Both endpoints require a valid access session, same-origin request, and successful BotID check. They reject oversized or malformed requests, apply per-instance rate limits, set `Cache-Control: no-store`, and return sanitized errors without provider details or stack traces. Generation remains synchronous: the SDK stops at 240 seconds, the browser at 270 seconds, and each Vercel route declares a 300-second maximum. This ordering ensures the server-side provider call ends before the browser abandons it.
+Both endpoints require a valid access session, same-origin request, and successful BotID check. They require JSON and reject oversized bodies while streaming at 20,000 bytes, apply per-instance rate limits, set `Cache-Control: no-store`, and return sanitized errors without provider details or stack traces. Generation remains synchronous: the SDK stops at 240 seconds, the browser at 270 seconds, and each Vercel route declares a 300-second maximum. This ordering ensures the server-side provider call ends before the browser abandons it.
 
 ## History and migration
 

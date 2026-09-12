@@ -220,6 +220,10 @@ export const apiErrorSchema = z.object({
 });
 
 export type ProfileInput = z.infer<typeof profileInputSchema>;
+export type DeveloperRole = z.infer<typeof developerRoleSchema>;
+export type ExperienceLevel = z.infer<typeof experienceLevelSchema>;
+export type TicketPriority = z.infer<typeof generatedTicketSchema.shape.priority>;
+export type TicketDifficulty = z.infer<typeof generatedTicketSchema.shape.difficulty>;
 export type TicketContent = z.infer<typeof ticketContentSchema>;
 export type GeneratedTicket = z.infer<typeof generatedTicketSchema>;
 export type WorkTicket = z.infer<typeof workTicketSchema>;

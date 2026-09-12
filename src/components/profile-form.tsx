@@ -54,7 +54,7 @@ export function ProfileForm() {
   const router = useRouter();
   const { t, locale, copy } = useLanguage();
 
-  const { unlocked, unlockRevision, openUnlock, dismissUnlockSuccess } = useAccess();
+  const { unlocked, unlockRevision, openUnlock, requireUnlock, dismissUnlockSuccess } = useAccess();
   const [selectedRole, setSelectedRole] = useState<DeveloperRole>("Front-End");
   const [technologies, setTechnologies] = useState<string[]>([...INITIAL_TECHNOLOGIES]);
   const [customTechnologies, setCustomTechnologies] = useState("");
@@ -175,7 +175,11 @@ export function ProfileForm() {
       await waitForProgressPaint();
       router.push(`/session/${entry.id}`);
     } catch (caught) {
-      setError(caught instanceof ClientApiError ? caught : new ClientApiError(copy.profile.unknownFailure, "UNKNOWN", true));
+      const apiError = caught instanceof ClientApiError
+        ? caught
+        : new ClientApiError(copy.profile.unknownFailure, "UNKNOWN", true);
+      if (apiError.code === "ACCESS_REQUIRED") requireUnlock();
+      setError(apiError);
     } finally {
       inFlight.current = false;
       setIsLoading(false);

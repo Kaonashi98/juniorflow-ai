@@ -57,6 +57,7 @@ type AccessContextValue = {
   checking: boolean;
   unlockRevision: number;
   openUnlock: () => void;
+  requireUnlock: () => void;
   lock: () => Promise<void>;
   dismissUnlockSuccess: () => void;
 };
@@ -66,6 +67,7 @@ const AccessContext = createContext<AccessContextValue>({
   checking: true,
   unlockRevision: 0,
   openUnlock: () => undefined,
+  requireUnlock: () => undefined,
   lock: async () => undefined,
   dismissUnlockSuccess: () => undefined,
 });
@@ -82,8 +84,29 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const successTimer = useRef<number | null>(null);
+  const accessCheckRevision = useRef(0);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const checkAccess = useCallback(async () => {
+    const revision = ++accessCheckRevision.current;
+    try {
+      const response = await fetch("/api/access/status", { cache: "no-store" });
+      const data: unknown = await response.json();
+      if (
+        accessCheckRevision.current === revision &&
+        typeof data === "object" &&
+        data !== null &&
+        "unlocked" in data
+      ) {
+        setUnlocked(data.unlocked === true);
+      }
+    } catch {
+      // Keep the last known UI state for transient status-check failures.
+    } finally {
+      if (accessCheckRevision.current === revision) setChecking(false);
+    }
+  }, []);
 
   const dismissUnlockSuccess = useCallback(() => {
     setSuccessVisible(false);
@@ -95,17 +118,19 @@ export function AccessProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/access/status", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data: unknown) => {
-        if (active && typeof data === "object" && data !== null && "unlocked" in data) {
-          setUnlocked(data.unlocked === true);
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => { if (active) setChecking(false); });
-    return () => { active = false; };
-  }, []);
+    const initialCheck = window.setTimeout(() => void checkAccess(), 0);
+    const refreshWhenVisible = () => {
+      if (active && document.visibilityState === "visible") void checkAccess();
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      active = false;
+      window.clearTimeout(initialCheck);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [checkAccess]);
 
   useEffect(() => {
     if (!open) return;
@@ -141,6 +166,7 @@ export function AccessProvider({ children }: { children: ReactNode }) {
         return;
       }
       setUnlocked(true);
+      accessCheckRevision.current += 1;
       setUnlockRevision((current) => current + 1);
       setSuccessVisible(true);
       if (successTimer.current !== null) window.clearTimeout(successTimer.current);
@@ -162,6 +188,7 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     try {
       await fetch("/api/access/lock", { method: "POST" });
     } finally {
+      accessCheckRevision.current += 1;
       setUnlocked(false);
     }
   }
@@ -173,8 +200,14 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     setOpen(true);
   }
 
+  function requireUnlock() {
+    accessCheckRevision.current += 1;
+    setUnlocked(false);
+    openUnlock();
+  }
+
   return (
-    <AccessContext.Provider value={{ unlocked, checking, unlockRevision, openUnlock, lock, dismissUnlockSuccess }}>
+    <AccessContext.Provider value={{ unlocked, checking, unlockRevision, openUnlock, requireUnlock, lock, dismissUnlockSuccess }}>
       {children}
       {successVisible && (
         <div role="status" aria-live="polite" className="fixed right-4 top-20 z-[65] max-w-sm border border-[#b8cf83] bg-[#f5fbe8] px-4 py-3 text-sm font-semibold text-[#476013] shadow-sm">

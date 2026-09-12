@@ -14,6 +14,7 @@ import {
   reserveReview,
   reviewReservationKey,
 } from "@/lib/review-idempotency";
+import { requestFingerprint } from "@/lib/request-fingerprint.server";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -39,7 +40,10 @@ export async function POST(request: Request) {
       );
     }
 
-    reservationKey = reviewReservationKey(parsed.data);
+    reservationKey = reviewReservationKey(
+      parsed.data,
+      requestFingerprint(parsed.data),
+    );
     const completedReview = getCompletedReview(reservationKey);
     if (completedReview) return NextResponse.json({ review: completedReview });
     if (!reserveReview(reservationKey)) {

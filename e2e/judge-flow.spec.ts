@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { DEMO_REVIEW } from "../src/data/demo-review";
 import { DEMO_HISTORY, DEMO_TICKET } from "../src/data/demo-ticket";
 import { serializeHistory } from "../src/lib/history-store";
+import { ACCESS_COOKIE_NAME } from "../src/lib/access-session";
 
 const { createdAt: _createdAt, isDemo: _isDemo, ...generatedTicket } = DEMO_TICKET;
 void _createdAt;
@@ -227,6 +228,39 @@ test("provider failure preserves the profile and retry reuses the same idempoten
   expect(keys[0]).toBe(keys[1]);
 });
 
+test("an expired access session returns the UI to the unlock flow", async ({ page }) => {
+  await mockExternalBoundaries(page);
+  await page.unroute("**/api/tickets");
+  await page.route("**/api/tickets", async (route) => {
+    await route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: {
+          code: "ACCESS_REQUIRED",
+          message: "sanitized",
+          retryable: false,
+        },
+      }),
+    });
+  });
+
+  await page.goto("/simulate");
+  await page.getByRole("button", { name: "TypeScript", exact: true }).click();
+  await page.locator('textarea[name="projectDescription"]').fill(
+    "A project dashboard used by a small distributed engineering team.",
+  );
+  const generate = page.getByRole("button", { name: "Generate my ticket", exact: true });
+  await generate.click();
+  await page.getByLabel("Access code", { exact: true }).fill("controlled-test-code");
+  await page.getByRole("button", { name: "Unlock AI features", exact: true }).click();
+  await generate.click();
+
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unlock AI demo", exact: true })).toBeVisible();
+  await expect(page.getByText("Unlock the AI demo before using this feature.", { exact: true })).toBeVisible();
+});
+
 test("browser contexts isolate the mocked HttpOnly access session and lock revokes it", async ({ browser }) => {
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
@@ -234,11 +268,11 @@ test("browser contexts isolate the mocked HttpOnly access session and lock revok
   const pageB = await contextB.newPage();
   const installAccessBoundary = async (page: Page) => {
     await page.route("**/api/access/status", async (route) => {
-      const unlocked = (route.request().headers().cookie ?? "").includes("juniorflow_access=mock-session");
+      const unlocked = (route.request().headers().cookie ?? "").includes(`${ACCESS_COOKIE_NAME}=mock-session`);
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ unlocked }) });
     });
-    await page.route("**/api/access/unlock", async (route) => route.fulfill({ status: 200, headers: { "set-cookie": "juniorflow_access=mock-session; Path=/; HttpOnly; SameSite=Lax" }, contentType: "application/json", body: JSON.stringify({ unlocked: true }) }));
-    await page.route("**/api/access/lock", async (route) => route.fulfill({ status: 200, headers: { "set-cookie": "juniorflow_access=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" }, contentType: "application/json", body: JSON.stringify({ unlocked: false }) }));
+    await page.route("**/api/access/unlock", async (route) => route.fulfill({ status: 200, headers: { "set-cookie": `${ACCESS_COOKIE_NAME}=mock-session; Path=/; HttpOnly; SameSite=Lax` }, contentType: "application/json", body: JSON.stringify({ unlocked: true }) }));
+    await page.route("**/api/access/lock", async (route) => route.fulfill({ status: 200, headers: { "set-cookie": `${ACCESS_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` }, contentType: "application/json", body: JSON.stringify({ unlocked: false }) }));
   };
   await installAccessBoundary(pageA);
   await installAccessBoundary(pageB);
@@ -257,6 +291,11 @@ test("browser contexts isolate the mocked HttpOnly access session and lock revok
 
 test("404 and mobile layouts remain localized and do not overflow horizontally", async ({ page }) => {
   await mockExternalBoundaries(page);
+  const savedSession = DEMO_HISTORY[0];
+  await page.addInitScript(
+    ({ stored }) => localStorage.setItem("juniorflow-history", stored),
+    { stored: serializeHistory([savedSession]) },
+  );
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/");
   await page.getByLabel("Interface language", { exact: true }).selectOption("it");
@@ -269,7 +308,14 @@ test("404 and mobile layouts remain localized and do not overflow horizontally",
     { width: 320, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
-    for (const path of ["/", "/how-it-works", "/simulate", "/demo", "/history"]) {
+    for (const path of [
+      "/",
+      "/how-it-works",
+      "/simulate",
+      "/demo",
+      "/history",
+      `/session/${savedSession.id}`,
+    ]) {
       await page.goto(path);
       const dimensions = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,

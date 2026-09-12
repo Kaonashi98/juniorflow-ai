@@ -16,7 +16,12 @@ import { POST } from "@/app/api/tickets/route";
 const mockGenerateTicket = vi.mocked(generateTicket);
 const SECRET = "test-app-session-secret-with-more-than-thirty-two-characters";
 
-function request(cookie?: string, origin: string | null = "http://localhost", idempotencyKey = "00000000-0000-4000-8000-000000000060") {
+function request(
+  cookie?: string,
+  origin: string | null = "http://localhost",
+  idempotencyKey = "00000000-0000-4000-8000-000000000060",
+  projectDescription = "A project dashboard used by small distributed product teams.",
+) {
   const headers: Record<string, string> = { "content-type": "application/json", "idempotency-key": idempotencyKey };
   if (origin !== null) headers.origin = origin;
   if (cookie) headers.cookie = ACCESS_COOKIE_NAME + "=" + cookie;
@@ -30,7 +35,7 @@ function request(cookie?: string, origin: string | null = "http://localhost", id
       customTechnologies: "Docker",
       technologies: ["TypeScript", "React", "Docker"],
       availableTime: "2 hours",
-      projectDescription: "A project dashboard used by small distributed product teams.",
+      projectDescription,
     }),
   });
 }
@@ -84,6 +89,31 @@ describe("POST /api/tickets security boundary", () => {
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
     expect(mockGenerateTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects reuse of an idempotency key for a different profile", async () => {
+    const cookie = createAccessToken(SECRET);
+    const first = await POST(request(cookie));
+    const conflict = await POST(request(
+      cookie,
+      "http://localhost",
+      "00000000-0000-4000-8000-000000000060",
+      "A different project dashboard for a separate product team.",
+    ));
+    expect(first.status).toBe(200);
+    expect(conflict.status).toBe(409);
+    expect((await conflict.json()).error.code).toBe("IDEMPOTENCY_CONFLICT");
+    expect(mockGenerateTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a malformed UUID idempotency key", async () => {
+    const response = await POST(request(
+      createAccessToken(SECRET),
+      "http://localhost",
+      "------------------------------------",
+    ));
+    expect(response.status).toBe(400);
+    expect(mockGenerateTicket).not.toHaveBeenCalled();
   });
 
   it("rejects a concurrent ticket generation without a second OpenAI call", async () => {

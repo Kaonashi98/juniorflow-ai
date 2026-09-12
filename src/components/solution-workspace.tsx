@@ -90,7 +90,7 @@ export function SolutionWorkspace({
   onReview?: (submission: TicketSubmission, review: SeniorReview) => boolean | void;
   onEditSubmission?: () => void;
 }) {
-  const { unlocked, unlockRevision, openUnlock, dismissUnlockSuccess } = useAccess();
+  const { unlocked, unlockRevision, openUnlock, requireUnlock, dismissUnlockSuccess } = useAccess();
   const { t, locale, copy } = useLanguage();
   const solutionCopy = copy.solution;
   const commonCopy = copy.common;
@@ -221,7 +221,11 @@ export function SolutionWorkspace({
       await waitForProgressPaint();
       setReview(result.review);
     } catch (caught) {
-      setError(caught instanceof ClientApiError ? caught : new ClientApiError(solutionCopy.unknownFailure, "UNKNOWN", true));
+      const apiError = caught instanceof ClientApiError
+        ? caught
+        : new ClientApiError(solutionCopy.unknownFailure, "UNKNOWN", true);
+      if (apiError.code === "ACCESS_REQUIRED") requireUnlock();
+      setError(apiError);
     } finally {
       inFlight.current = false;
       setIsReviewing(false);

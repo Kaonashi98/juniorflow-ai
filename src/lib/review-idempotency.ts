@@ -15,8 +15,9 @@ const reservations = new Map<string, Reservation>();
 
 export function reviewReservationKey(
   input: Pick<ReviewInput, "sessionId" | "submissionRevision">,
+  fingerprint: string,
 ) {
-  return input.sessionId + ":" + input.submissionRevision;
+  return input.sessionId + ":" + input.submissionRevision + ":" + fingerprint;
 }
 
 function pruneReservations(now: number) {

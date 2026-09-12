@@ -9,9 +9,12 @@ import { requireAiAccess } from "@/lib/access.server";
 import { requireSameOrigin } from "@/lib/request-security";
 import { completeTicket, releaseTicket, reserveTicket } from "@/lib/generation-idempotency";
 import type { GeneratedTicket } from "@/schemas";
+import { requestFingerprint } from "@/lib/request-fingerprint.server";
+import { z } from "zod";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
+const idempotencyKeySchema = z.string().uuid();
 
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
@@ -33,12 +36,24 @@ export async function POST(request: Request) {
       );
     }
 
-    idempotencyKey = request.headers.get("idempotency-key");
-    if (!idempotencyKey || !/^[0-9a-f-]{36}$/i.test(idempotencyKey)) {
+    const parsedKey = idempotencyKeySchema.safeParse(
+      request.headers.get("idempotency-key"),
+    );
+    if (!parsedKey.success) {
       throw new PublicApiError("INVALID_INPUT", "A valid idempotency key is required.", 400, false);
     }
+    idempotencyKey = parsedKey.data;
+    const fingerprint = requestFingerprint(parsed.data);
 
-    const reservation = reserveTicket<GeneratedTicket>(idempotencyKey);
+    const reservation = reserveTicket<GeneratedTicket>(idempotencyKey, fingerprint);
+    if (reservation.status === "conflict") {
+      throw new PublicApiError(
+        "IDEMPOTENCY_CONFLICT",
+        "This idempotency key was already used for a different request.",
+        409,
+        false,
+      );
+    }
     if (reservation.status === "completed") {
       return NextResponse.json({ ticket: reservation.value });
     }
@@ -48,7 +63,7 @@ export async function POST(request: Request) {
     ownsReservation = true;
 
     const ticket = await generateTicket(parsed.data);
-    completeTicket(idempotencyKey, ticket);
+    completeTicket(idempotencyKey, fingerprint, ticket);
     return NextResponse.json({ ticket });
   } catch (error) {
     if (idempotencyKey && ownsReservation) releaseTicket(idempotencyKey);

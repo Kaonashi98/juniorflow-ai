@@ -19,7 +19,11 @@ const { createdAt: _createdAt, isDemo: _isDemo, ...ticket } = DEMO_TICKET;
 void _createdAt;
 void _isDemo;
 
-function reviewRequest(cookie?: string, origin: string | null = "http://localhost") {
+function reviewRequest(
+  cookie?: string,
+  origin: string | null = "http://localhost",
+  code = "Check loading, error, empty, and populated states in order.",
+) {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (origin !== null) headers.origin = origin;
   if (cookie) headers.cookie = ACCESS_COOKIE_NAME + "=" + cookie;
@@ -32,7 +36,7 @@ function reviewRequest(cookie?: string, origin: string | null = "http://localhos
       ticket,
       submissionType: "Pseudocode / technical plan",
       approach: "A detailed technical approach covering the requested behavior.",
-      code: "Check loading, error, empty, and populated states in order.",
+      code,
       difficulties: "",
       seniorQuestion: "",
     }),
@@ -99,5 +103,18 @@ describe("POST /api/reviews security and duplicate protection", () => {
     expect(duplicate.status).toBe(200);
     expect(payload.review).toEqual(DEMO_REVIEW);
     expect(mockedGenerateReview).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not return a stale review when submission content changes", async () => {
+    const cookie = createAccessToken(SECRET);
+    const first = await POST(reviewRequest(cookie));
+    const changed = await POST(reviewRequest(
+      cookie,
+      "http://localhost",
+      "Check loading, error, empty, populated, and retry states in order.",
+    ));
+    expect(first.status).toBe(200);
+    expect(changed.status).toBe(200);
+    expect(mockedGenerateReview).toHaveBeenCalledTimes(2);
   });
 });
