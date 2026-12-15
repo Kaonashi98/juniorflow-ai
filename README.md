@@ -1,10 +1,21 @@
 # JuniorFlow AI
 
-![JuniorFlow AI official brand](public/branding/juniorflow-ai-brand.png)
+<img src="public/branding/juniorflow-ai-brand.png" alt="JuniorFlow AI" width="270">
 
-[Live application](https://juniorflow-ai.vercel.app/) · Education · OpenAI Build Week 2026 · [MIT licensed](LICENSE)
+[Try the public demo](https://juniorflow-ai.vercel.app/demo) · [How it works](https://juniorflow-ai.vercel.app/how-it-works) · [Live application](https://juniorflow-ai.vercel.app/) · [MIT license](LICENSE)
 
-JuniorFlow AI is a first-job simulator for aspiring junior developers. It recreates the complete flow of a realistic junior assignment: understand a company ticket, explain a technical approach, submit code or pseudocode, receive a senior-style review, and turn feedback into a learning plan.
+JuniorFlow AI lets junior developers practice a work assignment from ticket to code review. They read acceptance criteria, explain an approach, submit code or pseudocode, and use the feedback to plan what to study next.
+
+**Try it without an account, access code, or API key.** Open [ticket JF-2048](https://juniorflow-ai.vercel.app/demo), read the proposed React solution, then select **Show sample review**. The review explains why an empty dashboard can appear while data is still loading. Switch to **Italiano** to see the same ticket and review in Italian. The demo uses fixed examples and makes no OpenAI requests.
+
+## Code tour
+
+| Area | Where to start |
+| --- | --- |
+| React and TypeScript | [Session view](src/components/session-view.tsx) and [solution editor](src/components/solution-workspace.tsx) |
+| English and Italian | [Language provider](src/components/app-providers.tsx) and [bilingual sample ticket](src/data/demo-ticket.ts) |
+| Next.js API | [Ticket generation](src/app/api/tickets/route.ts), [review handling](src/app/api/reviews/route.ts) and [Zod schemas](src/schemas/index.ts) |
+| Persistence and testing | [Browser history](src/lib/history-store.ts), [migration tests](src/lib/history-store.test.ts) and [Playwright scenarios](e2e/judge-flow.spec.ts) |
 
 ## Problem and inspiration
 
@@ -14,7 +25,7 @@ Many junior developers learn syntax without practicing the surrounding engineeri
 
 The application gives students, bootcamp graduates, self-taught developers, and early-career engineers a guided practice loop adapted to their role, experience, technologies, available time, and project context. It is not a code runner or generic exercise generator.
 
-The public static demo lets judges experience a complete ticket, prefilled submission, and review without an access code, account, personal data, or OpenAI request. The protected simulation uses GPT-5.6 for live generation.
+The optional live simulation uses GPT-5.6. It requires an access code shared privately by the project owner.
 
 ## Core features
 
@@ -71,9 +82,9 @@ Browser
   +-- /demo --------------- static bilingual fixtures; no AI route
 ```
 
-Next.js App Router renders the application. Route Handlers enforce the server boundary. The OpenAI client is imported only by `src/lib/openai.server.ts`; the browser never receives `OPENAI_API_KEY`.
+Next.js App Router renders the application. Route Handlers enforce the server boundary. [The server module](src/lib/openai.server.ts) creates the OpenAI client using `OPENAI_API_KEY`.
 
-There is no database, user account, identity authentication, analytics, or server-side storage of profiles and submissions.
+Practice history lives in the browser. The app has no user database. Each server instance temporarily caches generated results in memory to handle retries.
 
 ## Stack
 
@@ -129,47 +140,28 @@ Human product decisions include:
 
 ## Local setup
 
-Requirements:
+### Static demo
 
-- Node.js 20 or newer
-- npm
-- an OpenAI API key with access to GPT-5.6
-
-Install the locked dependency tree:
+With Node.js 22 and npm installed, run the following commands from the repository root.
 
 ```bash
 npm ci
-```
-
-Create the local environment file:
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-On macOS or Linux:
-
-```bash
-cp .env.example .env.local
-```
-
-Set server-only values:
-
-```dotenv
-OPENAI_API_KEY=your_openai_api_key_here
-DEMO_ACCESS_CODE=your_temporary_demo_access_code
-APP_SESSION_SECRET=replace_with_at_least_32_random_characters
-```
-
-Use a randomly generated `APP_SESSION_SECRET` of at least 32 characters. Never prefix a credential with `NEXT_PUBLIC_` and never commit `.env.local`.
-
-Start development:
-
-```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [localhost:3000/demo](http://localhost:3000/demo). The static demo and automated tests work without an environment file.
+
+### Optional live generation
+
+Copy [`.env.example`](.env.example) to `.env.local` and fill in the values **only in the local copy**.
+
+| Server variable | Value |
+| --- | --- |
+| `OPENAI_API_KEY` | An API key with access to GPT-5.6 |
+| `DEMO_ACCESS_CODE` | A unique, temporary access code |
+| `APP_SESSION_SECRET` | An independent, randomly generated secret of at least 32 characters |
+
+Restart the development server and open [the simulator](http://localhost:3000/simulate). Keep credentials out of Git, logs and screenshots. Never prefix them with `NEXT_PUBLIC_`.
 
 ## Scripts and tests
 
@@ -178,17 +170,18 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npx playwright install chromium
 npm run test:e2e
 npm audit
 ```
 
 Vitest covers schemas, API routes, access sessions, rate limiting, duplicate prevention, bilingual fixtures, locale detection, storage migration, localized presentation, visible-copy guarding, metadata assets, and component behavior.
 
-Playwright exercises the judge journey in a real Chromium browser: runtime locale switching and persistence, all public routes, static demo, protected unlock, controlled ticket and review responses, History, reopening, edit dialog, deletion, 404, favicon presence, and viewport widths of 1440, 1024, 768, 390, and 320 pixels.
+Playwright checks the public routes in Chromium, including language switching, the static demo, browser history, accessible dialogs and layouts from 320 to 1440 pixels. It simulates access, ticket and review responses for the protected workflow.
 
 GitHub Actions runs lint, type checking, Vitest, a production build, and the deterministic Playwright suite for pull requests and pushes to `main`. The workflow does not require an OpenAI key or private access code.
 
-Automated tests mock only the external AI boundary. They do not call OpenAI. A real GPT-5.6 smoke test is intentionally manual and should be run once with authorized local credentials after the deterministic suite passes; record only duration, validation status, and sanitized error codes, never prompts, outputs, or secrets.
+Automated tests make no OpenAI calls. Live generation can be checked manually with authorized credentials.
 
 ## Generation reliability and manual verification
 
@@ -245,7 +238,7 @@ History is limited to the current browser and is not synchronized across devices
 - Provider errors and stack traces are mapped to safe public codes.
 - Generated content is rendered as React text; no model HTML is passed to `dangerouslySetInnerHTML`.
 - The static demo does not call AI routes.
-- `.env.local` is ignored by Git; `.env.example` contains placeholders only.
+- Git ignores `.env.local`. The public `.env.example` lists variable names with empty values.
 - Real profile, ticket, and submission content is sent to OpenAI only when the user explicitly requests a live result.
 
 Do not submit secrets, proprietary source code, personal data, or confidential company information.
@@ -259,7 +252,7 @@ Do not submit secrets, proprietary source code, personal data, or confidential c
 5. Verify that the deployment commit matches `origin/main`.
 6. Smoke-test both languages, the public demo, one protected live ticket and review, History, metadata, and icon routes.
 
-For the temporary judged demo, a deployment-level WAF limit for `POST /api/access/unlock`, `POST /api/tickets`, and `POST /api/reviews` is recommended in addition to the application limiter.
+For public deployments, consider adding rate limits at the firewall for `POST /api/access/unlock`, `POST /api/tickets` and `POST /api/reviews`.
 
 ## Demo mode
 
@@ -286,11 +279,11 @@ JuniorFlow AI participates in the **Education** category of OpenAI Build Week 20
 
 Released under the [MIT License](LICENSE).
 
-## Judge access
+## Live simulation access
 
-Public pages, the guide, the static demo, and browser-local History require no code. For live GPT-5.6 generation:
+Public pages, the guide, the static demo and browser-local History require no code. To use live generation with a private access code, follow these steps.
 
 1. Choose **Unlock AI demo** / **Sblocca demo AI** in the header.
 2. Enter the temporary code shared privately by the project owner.
 3. Generate one ticket and request a senior review during the eight-hour session.
-4. Use **Lock** / **Blocca** when finished.
+4. Use **Lock AI demo** / **Blocca demo AI** when finished.

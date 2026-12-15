@@ -22,17 +22,39 @@
 
 # misc
 .DS_Store
-*.pem
 
 # debug
+*.log
+*.log.*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# Only the empty template at the repository root is public.
 .env*
-!.env.example
+!/.env.example
+
+# Local credentials, signing keys and provider settings
+.npmrc
+.netrc
+.aws/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+/secrets/
+/private/
+
+# Local workspace settings and notes
+.idea/
+.vscode/
+.codex/
+.claude/
+.codex-dev.*
+*.local.md
 
 # vercel
 .vercel
@@ -44,4 +66,6 @@ next-env.d.ts
 # browser test artifacts
 /test-results/
 /playwright-report/
-.codex-dev.*
+/blob-report/
+/playwright/.auth/
+*.har
