@@ -126,7 +126,7 @@ test("mocked real flow generates once, reviews once, switches locale instantly, 
   await page.getByRole("button", { name: "TypeScript", exact: true }).click();
   await expect(technologyAlert).toBeHidden();
   await expect(page.getByRole("button", { name: "TypeScript", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.locator('textarea[name="projectDescription"]').fill(
+  await page.getByRole("textbox", { name: /^Project description\b/ }).fill(
     "A collaborative project dashboard for remote teams with tasks, members, and activity updates.",
   );
   await generateButton.click();
@@ -214,7 +214,7 @@ test("provider failure preserves the profile and retry reuses the same idempoten
 
   await page.goto("/simulate");
   await page.getByRole("button", { name: "Angular", exact: true }).click();
-  const description = page.locator('textarea[name="projectDescription"]');
+  const description = page.getByRole("textbox", { name: /^Project description\b/ });
   await description.fill("A remote-team project platform with assignments, members, and progress tracking.");
   const generate = page.getByRole("button", { name: "Generate my ticket", exact: true });
   await generate.click();
@@ -250,7 +250,7 @@ test("an expired access session returns the UI to the unlock flow", async ({ pag
 
   await page.goto("/simulate");
   await page.getByRole("button", { name: "TypeScript", exact: true }).click();
-  await page.locator('textarea[name="projectDescription"]').fill(
+  await page.getByRole("textbox", { name: /^Project description\b/ }).fill(
     "A project dashboard used by a small distributed engineering team.",
   );
   const generate = page.getByRole("button", { name: "Generate my ticket", exact: true });
