@@ -120,8 +120,11 @@ test("mocked real flow generates once, reviews once, switches locale instantly, 
   await expect(page.getByRole("button", { name: "React", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: "TypeScript", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(generateButton).toBeDisabled();
-  await expect(page.getByText("Choose or add at least one technology.", { exact: true })).toBeVisible();
+  const technologyAlert = page.getByRole("group", { name: /^Technologies\b/ }).getByRole("alert");
+  await expect(technologyAlert).toBeVisible();
+  await expect(technologyAlert).toHaveText("Choose or add at least one technology.");
   await page.getByRole("button", { name: "TypeScript", exact: true }).click();
+  await expect(technologyAlert).toBeHidden();
   await expect(page.getByRole("button", { name: "TypeScript", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.locator('textarea[name="projectDescription"]').fill(
     "A collaborative project dashboard for remote teams with tasks, members, and activity updates.",

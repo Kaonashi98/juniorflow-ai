@@ -4,6 +4,8 @@
 
 [Try the public demo](https://juniorflow-ai.vercel.app/demo) · [How it works](https://juniorflow-ai.vercel.app/how-it-works) · [Live application](https://juniorflow-ai.vercel.app/) · [MIT license](LICENSE)
 
+Built by [Nicola Zingaro](https://github.com/Kaonashi98) · [nicolazingaro.dev@gmail.com](mailto:nicolazingaro.dev@gmail.com)
+
 JuniorFlow AI lets junior developers practice a work assignment from ticket to code review. They read acceptance criteria, explain an approach, submit code or pseudocode, and use the feedback to plan what to study next.
 
 **Try it without an account, access code, or API key.** Open [ticket JF-2048](https://juniorflow-ai.vercel.app/demo), read the proposed React solution, then select **Show sample review**. The review explains why an empty dashboard can appear while data is still loading. Switch to **Italiano** to see the same ticket and review in Italian. The demo uses fixed examples and makes no OpenAI requests.
